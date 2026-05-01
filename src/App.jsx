@@ -212,6 +212,31 @@ function App() {
     });
   }, []);
 
+  // 过滤掉子路径（如果父路径已在列表中，子路径不需要单独删除）
+  const filterDuplicatePaths = useCallback((paths) => {
+    if (paths.length === 0) return [];
+    
+    // 按路径长度排序（短路径在前，这样父路径会先被处理）
+    const sortedPaths = [...paths].sort((a, b) => a.length - b.length);
+    
+    const filteredPaths = [];
+    
+    sortedPaths.forEach(path => {
+      // 检查这个路径是否是已过滤路径中某个路径的子路径
+      const isSubPath = filteredPaths.some(filteredPath => 
+        path.startsWith(filteredPath + '\\') || 
+        path.startsWith(filteredPath + '/')
+      );
+      
+      // 如果不是子路径，添加到过滤列表
+      if (!isSubPath) {
+        filteredPaths.push(path);
+      }
+    });
+    
+    return filteredPaths;
+  }, []);
+
   // 执行删除
   const handleDelete = useCallback(async () => {
     if (selectedItems.size === 0) return;
@@ -220,7 +245,10 @@ function App() {
     setIsDeleting(true);
 
     try {
-      const itemsToDelete = Array.from(selectedItems).map(path => ({
+      // 过滤掉子路径，避免重复删除
+      const uniquePaths = filterDuplicatePaths(Array.from(selectedItems));
+      
+      const itemsToDelete = uniquePaths.map(path => ({
         path,
         deleteContentOnly: false
       }));
@@ -250,7 +278,7 @@ function App() {
     } finally {
       setIsDeleting(false);
     }
-  }, [selectedItems]);
+  }, [selectedItems, filterDuplicatePaths]);
 
   // 删除完成后刷新
   const handleRefreshAfterDelete = useCallback(() => {
@@ -408,36 +436,6 @@ function App() {
           </div>
         ) : (
           <div className="main-layout">
-            {/* 顶部信息栏 - 紧凑显示 */}
-            {scanData && (
-              <div className="top-info-bar">
-                <div className="info-left">
-                  <span className="info-item">
-                    <Folder size={14} />
-                    <span className="info-value">{scanData.folderCount}</span>
-                    <span className="info-label">文件夹</span>
-                  </span>
-                  <span className="info-divider">|</span>
-                  <span className="info-item">
-                    <File size={14} />
-                    <span className="info-value">{scanData.fileCount}</span>
-                    <span className="info-label">文件</span>
-                  </span>
-                  <span className="info-divider">|</span>
-                  <span className="info-item total">
-                    <HardDrive size={14} />
-                    <span className="info-value">{formatSize(scanData.size)}</span>
-                    <span className="info-label">总大小</span>
-                  </span>
-                </div>
-                <div className="info-right">
-                  <span className="info-path" title={scanData.path}>
-                    {scanData.path}
-                  </span>
-                </div>
-              </div>
-            )}
-
             {/* 进度条 - 扫描时显示 */}
             {(isScanning || scanProgress > 0) && (
               <div className="progress-bar-wrapper">
@@ -459,10 +457,71 @@ function App() {
               </div>
             )}
 
-            {/* 主内容区域 */}
+            {/* 主内容区域 - 左右布局 */}
             <div className="content-area">
-              {/* 左侧 - 树形视图（主要操作区域） */}
-              <div className="tree-panel">
+              {/* 左侧 - 统计面板（路径概览 + 文件类型统计） */}
+              <div className="left-stats-panel">
+                {/* 路径概览 */}
+                {scanData && (
+                  <div className="path-overview-card">
+                    <h3 className="card-title">路径概览</h3>
+                    <div className="overview-path">
+                      <span className="overview-label">当前路径</span>
+                      <span className="overview-path-text" title={scanData.path}>
+                        {scanData.path}
+                      </span>
+                    </div>
+                    <div className="overview-stats">
+                      <div className="overview-stat-item">
+                        <Folder size={18} className="overview-icon" />
+                        <div className="overview-stat-info">
+                          <span className="overview-stat-value">{scanData.folderCount}</span>
+                          <span className="overview-stat-label">文件夹</span>
+                        </div>
+                      </div>
+                      <div className="overview-stat-item">
+                        <File size={18} className="overview-icon" />
+                        <div className="overview-stat-info">
+                          <span className="overview-stat-value">{scanData.fileCount}</span>
+                          <span className="overview-stat-label">文件</span>
+                        </div>
+                      </div>
+                      <div className="overview-stat-item highlight">
+                        <HardDrive size={18} className="overview-icon" />
+                        <div className="overview-stat-info">
+                          <span className="overview-stat-value highlight">{formatSize(scanData.size)}</span>
+                          <span className="overview-stat-label">总大小</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 文件类型统计 */}
+                {showStats && scanData && scanData.fileTypes && (
+                  <div className="file-type-stats-card">
+                    <h3 className="card-title">文件类型统计</h3>
+                    <div className="stats-container">
+                      <FileTypeStats 
+                        fileTypes={scanData.fileTypes} 
+                        totalSize={scanData.size}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 右侧 - 树形视图和删除操作（主要操作区域） */}
+              <div className="right-tree-panel">
+                {/* 树形视图标题栏 */}
+                <div className="tree-header-bar">
+                  <h3 className="tree-panel-title">文件树形结构</h3>
+                  <div className="tree-actions">
+                    <span className="tree-hint">勾选文件/文件夹进行删除</span>
+                  </div>
+                </div>
+
+                {/* 树形视图 */}
                 <div className="tree-container">
                   <TreeView 
                     data={scanData}
@@ -472,62 +531,50 @@ function App() {
                     onSelect={handleSelectItem}
                   />
                 </div>
-              </div>
 
-              {/* 右侧 - 文件类型统计（辅助区域） */}
-              {showStats && scanData && scanData.fileTypes && (
-                <div className="stats-panel">
-                  <div className="stats-container">
-                    <FileTypeStats 
-                      fileTypes={scanData.fileTypes} 
-                      totalSize={scanData.size}
-                    />
+                {/* 选中统计栏 - 有选中时显示 */}
+                {selectedItems.size > 0 && (
+                  <div className="selection-bar-fixed">
+                    <div className="selection-info">
+                      <span className="selection-title">已选择：</span>
+                      {selectedStats.folders > 0 && (
+                        <span className="selection-tag">
+                          <Folder size={12} />
+                          <span>{selectedStats.folders} 个文件夹</span>
+                        </span>
+                      )}
+                      {selectedStats.files > 0 && (
+                        <span className="selection-tag">
+                          <File size={12} />
+                          <span>{selectedStats.files} 个文件</span>
+                        </span>
+                      )}
+                      <span className="selection-tag highlight">
+                        <HardDrive size={12} />
+                        <span>{formatSize(selectedStats.totalSize)}</span>
+                      </span>
+                    </div>
+                    <div className="selection-actions">
+                      <button 
+                        className="btn btn-ghost btn-xs"
+                        onClick={() => setSelectedItems(new Set())}
+                        disabled={isDeleting}
+                      >
+                        取消选择
+                      </button>
+                      <button 
+                        className="btn btn-danger btn-sm"
+                        onClick={() => setShowDeleteConfirm(true)}
+                        disabled={isDeleting}
+                      >
+                        <Trash2 size={14} />
+                        <span>删除选中</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* 底部选中统计栏 - 有选中时显示 */}
-            {selectedItems.size > 0 && (
-              <div className="bottom-selection-bar">
-                <div className="selection-info">
-                  <span className="selection-title">已选择：</span>
-                  {selectedStats.folders > 0 && (
-                    <span className="selection-tag">
-                      <Folder size={12} />
-                      <span>{selectedStats.folders} 个文件夹</span>
-                    </span>
-                  )}
-                  {selectedStats.files > 0 && (
-                    <span className="selection-tag">
-                      <File size={12} />
-                      <span>{selectedStats.files} 个文件</span>
-                    </span>
-                  )}
-                  <span className="selection-tag highlight">
-                    <HardDrive size={12} />
-                    <span>{formatSize(selectedStats.totalSize)}</span>
-                  </span>
-                </div>
-                <div className="selection-actions">
-                  <button 
-                    className="btn btn-ghost btn-xs"
-                    onClick={() => setSelectedItems(new Set())}
-                    disabled={isDeleting}
-                  >
-                    取消选择
-                  </button>
-                  <button 
-                    className="btn btn-danger btn-sm"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    disabled={isDeleting}
-                  >
-                    <Trash2 size={14} />
-                    <span>删除选中</span>
-                  </button>
-                </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         )}
       </main>
@@ -548,6 +595,10 @@ function App() {
         onClose={() => {
           setShowDeleteResult(false);
           setDeleteResult(null);
+          // 如果有成功删除的内容，自动刷新
+          if (deleteResult && deleteResult.deletedCount > 0) {
+            handleRefreshAfterDelete();
+          }
         }}
         deleteResult={deleteResult}
         onRefresh={handleRefreshAfterDelete}

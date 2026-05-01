@@ -481,7 +481,7 @@ function deleteFolder(folderPath, deleteFolderItself = true) {
   }
 }
 
-// 批量删除项目
+// 批量删除项目 - 优化版
 function deleteItems(items) {
   const results = {
     success: [],
@@ -495,7 +495,48 @@ function deleteItems(items) {
     filesDeleted: 0
   };
 
-  items.forEach(item => {
+  // 第一步：过滤和排序
+  // 按路径长度排序（短路径在前，这样父路径会先被处理）
+  const sortedItems = [...items].sort((a, b) => a.path.length - b.path.length);
+  
+  // 第二步：过滤掉子路径（如果父路径已在列表中）
+  const filteredItems = [];
+  const processedPaths = new Set();
+  
+  sortedItems.forEach(item => {
+    // 检查这个路径是否是已过滤路径中某个路径的子路径
+    const isSubPath = filteredItems.some(filteredItem => 
+      item.path.startsWith(filteredItem.path + '\\') || 
+      item.path.startsWith(filteredItem.path + '/')
+    );
+    
+    // 如果不是子路径，添加到过滤列表
+    if (!isSubPath) {
+      filteredItems.push(item);
+    }
+  });
+
+  // 第三步：处理过滤后的路径
+  filteredItems.forEach(item => {
+    // 检查路径是否已经被删除（可能被父路径删除）
+    let alreadyDeleted = false;
+    processedPaths.forEach(processedPath => {
+      if (item.path.startsWith(processedPath + '\\') || 
+          item.path.startsWith(processedPath + '/')) {
+        alreadyDeleted = true;
+      }
+    });
+    
+    if (alreadyDeleted) {
+      results.skipped.push({
+        path: item.path,
+        reason: '已随父文件夹删除',
+        type: 'already_deleted'
+      });
+      results.skippedCount++;
+      return;
+    }
+    
     if (!fs.existsSync(item.path)) {
       results.skipped.push({
         path: item.path,
@@ -528,6 +569,9 @@ function deleteItems(items) {
           results.deletedCount += folderResults.deletedCount;
           results.failedCount += folderResults.failedCount;
           results.skippedCount += folderResults.skippedCount;
+          
+          // 记录已删除的路径
+          processedPaths.add(item.path);
         }
       } else {
         const fileResult = deleteFile(item.path);
@@ -562,6 +606,10 @@ function deleteItems(items) {
       results.failedCount++;
     }
   });
+
+  // 第四步：清理重复的结果（因为 deleteFolder 会返回子项的结果）
+  // 这里我们可以选择保留所有结果，或者只保留顶层结果
+  // 目前保留所有结果，这样用户可以看到详细的删除过程
 
   return results;
 }
