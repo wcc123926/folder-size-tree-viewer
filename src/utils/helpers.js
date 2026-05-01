@@ -49,16 +49,10 @@ export const sortByType = (items, ascending = true) => {
 export const getTypeColor = (type) => {
   const colorMap = {
     '图片': '#FF6B6B',
-    '视频': '#4ECDC4',
-    '音频': '#45B7D1',
+    '音视频': '#4ECDC4',
     '文档': '#96CEB4',
-    '代码': '#FFEAA7',
-    '数据': '#DDA0DD',
+    '代码配置': '#FFEAA7',
     '压缩包': '#FFA07A',
-    '网页': '#87CEEB',
-    '样式': '#DDA0DD',
-    '文本': '#A9A9A9',
-    '日志': '#CD853F',
     '其他': '#C0C0C0',
     '文件夹': '#4A90E2'
   };
@@ -69,16 +63,10 @@ export const getTypeColor = (type) => {
 export const getTypeIcon = (type, extension) => {
   const iconMap = {
     '图片': 'image',
-    '视频': 'video',
-    '音频': 'music',
+    '音视频': 'video',
     '文档': 'file-text',
-    '代码': 'code',
-    '数据': 'database',
+    '代码配置': 'code',
     '压缩包': 'archive',
-    '网页': 'globe',
-    '样式': 'palette',
-    '文本': 'file',
-    '日志': 'file-text',
     '其他': 'file',
     '文件夹': 'folder'
   };

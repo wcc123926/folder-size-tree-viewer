@@ -206,134 +206,136 @@ function App() {
 
       {/* 主内容区 */}
       <main className="main-content">
-        {/* 进度条 */}
-        {(isScanning || scanProgress > 0) && (
-          <div className="progress-section">
-            <ProgressBar 
-              percent={scanProgress} 
-              currentFile={currentFile}
-              isScanning={isScanning}
-            />
-          </div>
-        )}
-
-        {/* 错误面板 */}
-        {showErrors && errors.length > 0 && (
-          <div className="error-section">
-            <ErrorPanel 
-              errors={errors} 
-              onClose={() => setShowErrors(false)}
-            />
-          </div>
-        )}
-
-        {/* 统计信息栏 */}
-        {scanData && (
-          <div className="summary-bar">
-            <div className="summary-item">
-              <FolderOpen size={18} className="summary-icon" />
-              <div className="summary-info">
-                <span className="summary-label">文件夹</span>
-                <span className="summary-value">{scanData.folderCount}</span>
+        {/* 空状态 - 当没有数据且不在扫描中时显示 */}
+        {!scanData && !isScanning ? (
+          <div className="empty-state">
+            <div className="empty-content">
+              <div className="empty-icon-wrapper">
+                <HardDrive size={80} className="empty-main-icon" />
+                <div className="empty-badge">
+                  <Plus size={24} />
+                </div>
+              </div>
+              <h2>开始分析您的文件夹</h2>
+              <p>选择一个文件夹，我们将为您详细分析其中的空间占用情况</p>
+              <div className="empty-buttons">
+                <button 
+                  className="btn btn-primary btn-lg"
+                  onClick={handleSelectFolder}
+                >
+                  <FolderOpen size={20} />
+                  选择文件夹
+                </button>
+                <button 
+                  className={`btn btn-secondary btn-lg ${testFolderStatus === 'generating' ? 'btn-loading' : ''}`}
+                  onClick={handleGenerateTestFolder}
+                  disabled={testFolderStatus === 'generating'}
+                >
+                  {testFolderStatus === 'generating' ? (
+                    <RefreshCw size={20} className="spin" />
+                  ) : (
+                    <FolderPlus size={20} />
+                  )}
+                  {testFolderStatus === 'generating' ? '生成中...' : '或生成测试文件夹'}
+                </button>
+              </div>
+              <div className="empty-features">
+                <div className="feature-item">
+                  <div className="feature-icon">📁</div>
+                  <span>递归扫描所有子文件夹</span>
+                </div>
+                <div className="feature-item">
+                  <div className="feature-icon">📊</div>
+                  <span>按文件类型统计大小</span>
+                </div>
+                <div className="feature-item">
+                  <div className="feature-icon">🌳</div>
+                  <span>树形结构直观展示</span>
+                </div>
+                <div className="feature-item">
+                  <div className="feature-icon">📈</div>
+                  <span>显示占比和排序功能</span>
+                </div>
               </div>
             </div>
-            <div className="summary-item">
-              <FileText size={18} className="summary-icon" />
-              <div className="summary-info">
-                <span className="summary-label">文件数</span>
-                <span className="summary-value">{scanData.fileCount}</span>
-              </div>
-            </div>
-            <div className="summary-item total-size">
-              <HardDrive size={18} className="summary-icon" />
-              <div className="summary-info">
-                <span className="summary-label">总大小</span>
-                <span className="summary-value">{formatSize(scanData.size)}</span>
-              </div>
-            </div>
-            <div className="summary-item path-info">
-              <div className="summary-info">
-                <span className="summary-label">路径</span>
-                <span className="summary-path" title={scanData.path}>{scanData.path}</span>
-              </div>
-            </div>
           </div>
-        )}
+        ) : (
+          <>
+            {/* 进度条 */}
+            {(isScanning || scanProgress > 0) && (
+              <div className="progress-section">
+                <ProgressBar 
+                  percent={scanProgress} 
+                  currentFile={currentFile}
+                  isScanning={isScanning}
+                />
+              </div>
+            )}
 
-        {/* 文件类型统计 */}
-        {showStats && scanData && scanData.fileTypes && (
-          <div className="stats-section">
-            <FileTypeStats 
-              fileTypes={scanData.fileTypes} 
-              totalSize={scanData.size}
-            />
-          </div>
-        )}
+            {/* 错误面板 */}
+            {showErrors && errors.length > 0 && (
+              <div className="error-section">
+                <ErrorPanel 
+                  errors={errors} 
+                  onClose={() => setShowErrors(false)}
+                />
+              </div>
+            )}
 
-        {/* 树形视图 */}
-        <div className="tree-section">
-          <TreeView 
-            data={scanData}
-            onToggle={handleToggleNode}
-            expandedNodes={expandedNodes}
-          />
-        </div>
+            {/* 统计信息栏 */}
+            {scanData && (
+              <div className="summary-bar">
+                <div className="summary-item">
+                  <FolderOpen size={18} className="summary-icon" />
+                  <div className="summary-info">
+                    <span className="summary-label">文件夹</span>
+                    <span className="summary-value">{scanData.folderCount}</span>
+                  </div>
+                </div>
+                <div className="summary-item">
+                  <FileText size={18} className="summary-icon" />
+                  <div className="summary-info">
+                    <span className="summary-label">文件数</span>
+                    <span className="summary-value">{scanData.fileCount}</span>
+                  </div>
+                </div>
+                <div className="summary-item total-size">
+                  <HardDrive size={18} className="summary-icon" />
+                  <div className="summary-info">
+                    <span className="summary-label">总大小</span>
+                    <span className="summary-value">{formatSize(scanData.size)}</span>
+                  </div>
+                </div>
+                <div className="summary-item path-info">
+                  <div className="summary-info">
+                    <span className="summary-label">路径</span>
+                    <span className="summary-path" title={scanData.path}>{scanData.path}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 文件类型统计 */}
+            {showStats && scanData && scanData.fileTypes && (
+              <div className="stats-section">
+                <FileTypeStats 
+                  fileTypes={scanData.fileTypes} 
+                  totalSize={scanData.size}
+                />
+              </div>
+            )}
+
+            {/* 树形视图 */}
+            <div className="tree-section">
+              <TreeView 
+                data={scanData}
+                onToggle={handleToggleNode}
+                expandedNodes={expandedNodes}
+              />
+            </div>
+          </>
+        )}
       </main>
-
-      {/* 空状态 */}
-      {!scanData && !isScanning && (
-        <div className="empty-state">
-          <div className="empty-content">
-            <div className="empty-icon-wrapper">
-              <HardDrive size={80} className="empty-main-icon" />
-              <div className="empty-badge">
-                <Plus size={24} />
-              </div>
-            </div>
-            <h2>开始分析您的文件夹</h2>
-            <p>选择一个文件夹，我们将为您详细分析其中的空间占用情况</p>
-            <div className="empty-buttons">
-              <button 
-                className="btn btn-primary btn-lg"
-                onClick={handleSelectFolder}
-              >
-                <FolderOpen size={20} />
-                选择文件夹
-              </button>
-              <button 
-                className={`btn btn-secondary btn-lg ${testFolderStatus === 'generating' ? 'btn-loading' : ''}`}
-                onClick={handleGenerateTestFolder}
-                disabled={testFolderStatus === 'generating'}
-              >
-                {testFolderStatus === 'generating' ? (
-                  <RefreshCw size={20} className="spin" />
-                ) : (
-                  <FolderPlus size={20} />
-                )}
-                {testFolderStatus === 'generating' ? '生成中...' : '或生成测试文件夹'}
-              </button>
-            </div>
-            <div className="empty-features">
-              <div className="feature-item">
-                <div className="feature-icon">📁</div>
-                <span>递归扫描所有子文件夹</span>
-              </div>
-              <div className="feature-item">
-                <div className="feature-icon">📊</div>
-                <span>按文件类型统计大小</span>
-              </div>
-              <div className="feature-item">
-                <div className="feature-icon">🌳</div>
-                <span>树形结构直观展示</span>
-              </div>
-              <div className="feature-item">
-                <div className="feature-icon">📈</div>
-                <span>显示占比和排序功能</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
