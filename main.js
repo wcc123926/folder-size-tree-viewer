@@ -176,7 +176,11 @@ function scanFolder(folderPath, progressCallback, errorCallback) {
             // 合并子文件夹的文件类型统计
             Object.keys(folderNode.fileTypes).forEach(ext => {
               if (!parentNode.fileTypes[ext]) {
-                parentNode.fileTypes[ext] = { size: 0, count: 0 };
+                parentNode.fileTypes[ext] = { 
+                  size: 0, 
+                  count: 0, 
+                  type: folderNode.fileTypes[ext].type  // 确保传递 type 字段
+                };
               }
               parentNode.fileTypes[ext].size += folderNode.fileTypes[ext].size;
               parentNode.fileTypes[ext].count += folderNode.fileTypes[ext].count;
