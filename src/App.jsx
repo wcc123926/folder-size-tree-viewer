@@ -407,127 +407,124 @@ function App() {
             </div>
           </div>
         ) : (
-          <div className="content-grid">
-            {/* 左侧区域 */}
-            <div className="left-panel">
-              {/* 进度条 */}
-              {(isScanning || scanProgress > 0) && (
-                <div className="progress-section">
-                  <ProgressBar 
-                    percent={scanProgress} 
-                    currentFile={currentFile}
-                    isScanning={isScanning}
-                  />
+          <div className="main-layout">
+            {/* 顶部信息栏 - 紧凑显示 */}
+            {scanData && (
+              <div className="top-info-bar">
+                <div className="info-left">
+                  <span className="info-item">
+                    <Folder size={14} />
+                    <span className="info-value">{scanData.folderCount}</span>
+                    <span className="info-label">文件夹</span>
+                  </span>
+                  <span className="info-divider">|</span>
+                  <span className="info-item">
+                    <File size={14} />
+                    <span className="info-value">{scanData.fileCount}</span>
+                    <span className="info-label">文件</span>
+                  </span>
+                  <span className="info-divider">|</span>
+                  <span className="info-item total">
+                    <HardDrive size={14} />
+                    <span className="info-value">{formatSize(scanData.size)}</span>
+                    <span className="info-label">总大小</span>
+                  </span>
                 </div>
-              )}
-
-              {/* 错误面板 */}
-              {showErrors && errors.length > 0 && (
-                <div className="error-section">
-                  <ErrorPanel 
-                    errors={errors} 
-                    onClose={() => setShowErrors(false)}
-                  />
+                <div className="info-right">
+                  <span className="info-path" title={scanData.path}>
+                    {scanData.path}
+                  </span>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* 统计信息栏 */}
-              {scanData && (
-                <div className="summary-section">
-                  <div className="summary-bar">
-                    <div className="summary-item">
-                      <FolderOpen size={18} className="summary-icon" />
-                      <div className="summary-info">
-                        <span className="summary-label">文件夹</span>
-                        <span className="summary-value">{scanData.folderCount}</span>
-                      </div>
-                    </div>
-                    <div className="summary-item">
-                      <FileText size={18} className="summary-icon" />
-                      <div className="summary-info">
-                        <span className="summary-label">文件数</span>
-                        <span className="summary-value">{scanData.fileCount}</span>
-                      </div>
-                    </div>
-                    <div className="summary-item total-size">
-                      <HardDrive size={18} className="summary-icon" />
-                      <div className="summary-info">
-                        <span className="summary-label">总大小</span>
-                        <span className="summary-value">{formatSize(scanData.size)}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="summary-path">
-                    <span className="summary-label">路径：</span>
-                    <span className="summary-path-text" title={scanData.path}>{scanData.path}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* 选中统计和删除按钮 */}
-              {selectedItems.size > 0 && (
-                <div className="selection-bar">
-                  <div className="selection-info">
-                    <div className="selection-stats">
-                      <span className="selection-label">已选择：</span>
-                      {selectedStats.folders > 0 && (
-                        <span className="selection-item">
-                          <Folder size={14} />
-                          <span>{selectedStats.folders} 个文件夹</span>
-                        </span>
-                      )}
-                      {selectedStats.files > 0 && (
-                        <span className="selection-item">
-                          <File size={14} />
-                          <span>{selectedStats.files} 个文件</span>
-                        </span>
-                      )}
-                      <span className="selection-item selection-size">
-                        <HardDrive size={14} />
-                        <span>{formatSize(selectedStats.totalSize)}</span>
-                      </span>
-                    </div>
-                  </div>
-                  <div className="selection-actions">
-                    <button 
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setSelectedItems(new Set())}
-                      disabled={isDeleting}
-                    >
-                      取消选择
-                    </button>
-                    <button 
-                      className="btn btn-danger btn-sm"
-                      onClick={() => setShowDeleteConfirm(true)}
-                      disabled={isDeleting}
-                    >
-                      <Trash2 size={14} />
-                      <span>删除选中</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* 树形视图 */}
-              <div className="tree-section">
-                <TreeView 
-                  data={scanData}
-                  onToggle={handleToggleNode}
-                  expandedNodes={expandedNodes}
-                  selectedItems={selectedItems}
-                  onSelect={handleSelectItem}
+            {/* 进度条 - 扫描时显示 */}
+            {(isScanning || scanProgress > 0) && (
+              <div className="progress-bar-wrapper">
+                <ProgressBar 
+                  percent={scanProgress} 
+                  currentFile={currentFile}
+                  isScanning={isScanning}
                 />
               </div>
+            )}
+
+            {/* 错误面板 - 有错误时显示 */}
+            {showErrors && errors.length > 0 && (
+              <div className="error-panel-wrapper">
+                <ErrorPanel 
+                  errors={errors} 
+                  onClose={() => setShowErrors(false)}
+                />
+              </div>
+            )}
+
+            {/* 主内容区域 */}
+            <div className="content-area">
+              {/* 左侧 - 树形视图（主要操作区域） */}
+              <div className="tree-panel">
+                <div className="tree-container">
+                  <TreeView 
+                    data={scanData}
+                    onToggle={handleToggleNode}
+                    expandedNodes={expandedNodes}
+                    selectedItems={selectedItems}
+                    onSelect={handleSelectItem}
+                  />
+                </div>
+              </div>
+
+              {/* 右侧 - 文件类型统计（辅助区域） */}
+              {showStats && scanData && scanData.fileTypes && (
+                <div className="stats-panel">
+                  <div className="stats-container">
+                    <FileTypeStats 
+                      fileTypes={scanData.fileTypes} 
+                      totalSize={scanData.size}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* 右侧区域 - 文件类型统计 */}
-            {showStats && scanData && scanData.fileTypes && (
-              <div className="right-panel">
-                <div className="stats-section">
-                  <FileTypeStats 
-                    fileTypes={scanData.fileTypes} 
-                    totalSize={scanData.size}
-                  />
+            {/* 底部选中统计栏 - 有选中时显示 */}
+            {selectedItems.size > 0 && (
+              <div className="bottom-selection-bar">
+                <div className="selection-info">
+                  <span className="selection-title">已选择：</span>
+                  {selectedStats.folders > 0 && (
+                    <span className="selection-tag">
+                      <Folder size={12} />
+                      <span>{selectedStats.folders} 个文件夹</span>
+                    </span>
+                  )}
+                  {selectedStats.files > 0 && (
+                    <span className="selection-tag">
+                      <File size={12} />
+                      <span>{selectedStats.files} 个文件</span>
+                    </span>
+                  )}
+                  <span className="selection-tag highlight">
+                    <HardDrive size={12} />
+                    <span>{formatSize(selectedStats.totalSize)}</span>
+                  </span>
+                </div>
+                <div className="selection-actions">
+                  <button 
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => setSelectedItems(new Set())}
+                    disabled={isDeleting}
+                  >
+                    取消选择
+                  </button>
+                  <button 
+                    className="btn btn-danger btn-sm"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={isDeleting}
+                  >
+                    <Trash2 size={14} />
+                    <span>删除选中</span>
+                  </button>
                 </div>
               </div>
             )}
