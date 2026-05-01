@@ -273,6 +273,314 @@ ipcMain.handle('get-folder-icon', async (event, folderPath) => {
   }
 });
 
+// 删除单个文件
+function deleteFile(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) {
+      return {
+        success: false,
+        path: filePath,
+        reason: '文件不存在',
+        type: 'not_found'
+      };
+    }
+
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) {
+      return {
+        success: false,
+        path: filePath,
+        reason: '不是文件（是文件夹）',
+        type: 'is_directory'
+      };
+    }
+
+    fs.unlinkSync(filePath);
+    return {
+      success: true,
+      path: filePath,
+      type: 'file'
+    };
+  } catch (error) {
+    let reason = '删除失败';
+    let errorType = 'unknown';
+
+    if (error.code === 'EACCES') {
+      reason = '无权限';
+      errorType = 'permission_denied';
+    } else if (error.code === 'EPERM') {
+      reason = '操作被拒绝';
+      errorType = 'permission_denied';
+    } else if (error.code === 'EBUSY') {
+      reason = '文件被占用';
+      errorType = 'file_busy';
+    } else if (error.code === 'ENOENT') {
+      reason = '文件不存在';
+      errorType = 'not_found';
+    }
+
+    return {
+      success: false,
+      path: filePath,
+      reason,
+      type: errorType,
+      error: error.message
+    };
+  }
+}
+
+// 删除文件夹及其内容
+function deleteFolder(folderPath, deleteFolderItself = true) {
+  const results = {
+    success: [],
+    failed: [],
+    skipped: [],
+    totalSize: 0,
+    deletedCount: 0,
+    failedCount: 0,
+    skippedCount: 0
+  };
+
+  if (!fs.existsSync(folderPath)) {
+    results.failed.push({
+      path: folderPath,
+      reason: '文件夹不存在',
+      type: 'not_found'
+    });
+    results.failedCount = 1;
+    return results;
+  }
+
+  try {
+    const stat = fs.statSync(folderPath);
+    if (!stat.isDirectory()) {
+      results.failed.push({
+        path: folderPath,
+        reason: '不是文件夹',
+        type: 'not_directory'
+      });
+      results.failedCount = 1;
+      return results;
+    }
+
+    const items = fs.readdirSync(folderPath);
+
+    if (items.length === 0) {
+      if (deleteFolderItself) {
+        try {
+          fs.rmdirSync(folderPath);
+          results.success.push({
+            path: folderPath,
+            type: 'empty_folder'
+          });
+          results.deletedCount = 1;
+        } catch (error) {
+          results.failed.push({
+            path: folderPath,
+            reason: '删除空文件夹失败',
+            type: 'delete_failed',
+            error: error.message
+          });
+          results.failedCount = 1;
+        }
+      } else {
+        results.skipped.push({
+          path: folderPath,
+          reason: '空文件夹，无需删除内容',
+          type: 'empty_folder'
+        });
+        results.skippedCount = 1;
+      }
+      return results;
+    }
+
+    items.forEach(item => {
+      const fullPath = path.join(folderPath, item);
+      try {
+        const itemStat = fs.statSync(fullPath);
+        
+        if (itemStat.isDirectory()) {
+          const subResults = deleteFolder(fullPath, true);
+          results.success.push(...subResults.success);
+          results.failed.push(...subResults.failed);
+          results.skipped.push(...subResults.skipped);
+          results.totalSize += subResults.totalSize;
+          results.deletedCount += subResults.deletedCount;
+          results.failedCount += subResults.failedCount;
+          results.skippedCount += subResults.skippedCount;
+        } else {
+          const fileResult = deleteFile(fullPath);
+          if (fileResult.success) {
+            results.success.push(fileResult);
+            results.totalSize += itemStat.size;
+            results.deletedCount++;
+          } else {
+            results.failed.push(fileResult);
+            results.failedCount++;
+          }
+        }
+      } catch (error) {
+        let reason = '访问失败';
+        let errorType = 'unknown';
+
+        if (error.code === 'EACCES') {
+          reason = '无权限访问';
+          errorType = 'permission_denied';
+        } else if (error.code === 'EPERM') {
+          reason = '操作被拒绝';
+          errorType = 'permission_denied';
+        }
+
+        results.failed.push({
+          path: fullPath,
+          reason,
+          type: errorType,
+          error: error.message
+        });
+        results.failedCount++;
+      }
+    });
+
+    if (deleteFolderItself) {
+      try {
+        fs.rmdirSync(folderPath);
+        results.success.push({
+          path: folderPath,
+          type: 'folder'
+        });
+        results.deletedCount++;
+      } catch (error) {
+        results.failed.push({
+          path: folderPath,
+          reason: '删除文件夹失败',
+          type: 'delete_failed',
+          error: error.message
+        });
+        results.failedCount++;
+      }
+    }
+
+    return results;
+  } catch (error) {
+    let reason = '读取文件夹失败';
+    let errorType = 'unknown';
+
+    if (error.code === 'EACCES') {
+      reason = '无权限访问文件夹';
+      errorType = 'permission_denied';
+    }
+
+    results.failed.push({
+      path: folderPath,
+      reason,
+      type: errorType,
+      error: error.message
+    });
+    results.failedCount++;
+    return results;
+  }
+}
+
+// 批量删除项目
+function deleteItems(items) {
+  const results = {
+    success: [],
+    failed: [],
+    skipped: [],
+    totalSize: 0,
+    deletedCount: 0,
+    failedCount: 0,
+    skippedCount: 0,
+    foldersDeleted: 0,
+    filesDeleted: 0
+  };
+
+  items.forEach(item => {
+    if (!fs.existsSync(item.path)) {
+      results.skipped.push({
+        path: item.path,
+        reason: '路径不存在',
+        type: 'not_found'
+      });
+      results.skippedCount++;
+      return;
+    }
+
+    try {
+      const stat = fs.statSync(item.path);
+      
+      if (stat.isDirectory()) {
+        if (item.deleteContentOnly) {
+          const folderResults = deleteFolder(item.path, false);
+          results.success.push(...folderResults.success);
+          results.failed.push(...folderResults.failed);
+          results.skipped.push(...folderResults.skipped);
+          results.totalSize += folderResults.totalSize;
+          results.deletedCount += folderResults.deletedCount;
+          results.failedCount += folderResults.failedCount;
+          results.skippedCount += folderResults.skippedCount;
+        } else {
+          const folderResults = deleteFolder(item.path, true);
+          results.success.push(...folderResults.success);
+          results.failed.push(...folderResults.failed);
+          results.skipped.push(...folderResults.skipped);
+          results.totalSize += folderResults.totalSize;
+          results.deletedCount += folderResults.deletedCount;
+          results.failedCount += folderResults.failedCount;
+          results.skippedCount += folderResults.skippedCount;
+        }
+      } else {
+        const fileResult = deleteFile(item.path);
+        if (fileResult.success) {
+          results.success.push(fileResult);
+          results.totalSize += stat.size;
+          results.deletedCount++;
+          results.filesDeleted++;
+        } else {
+          results.failed.push(fileResult);
+          results.failedCount++;
+        }
+      }
+    } catch (error) {
+      let reason = '访问失败';
+      let errorType = 'unknown';
+
+      if (error.code === 'EACCES') {
+        reason = '无权限访问';
+        errorType = 'permission_denied';
+      } else if (error.code === 'EPERM') {
+        reason = '操作被拒绝';
+        errorType = 'permission_denied';
+      }
+
+      results.failed.push({
+        path: item.path,
+        reason,
+        type: errorType,
+        error: error.message
+      });
+      results.failedCount++;
+    }
+  });
+
+  return results;
+}
+
+// IPC: 删除单个文件
+ipcMain.handle('delete-file', async (event, filePath) => {
+  return deleteFile(filePath);
+});
+
+// IPC: 删除文件夹
+ipcMain.handle('delete-folder', async (event, folderPath, deleteContentOnly = false) => {
+  return deleteFolder(folderPath, !deleteContentOnly);
+});
+
+// IPC: 批量删除
+ipcMain.handle('delete-items', async (event, items) => {
+  return deleteItems(items);
+});
+
 // 生成测试文件夹
 ipcMain.handle('generate-test-folder', async (event, basePath) => {
   const testFolder = path.join(basePath, '测试文件夹结构');
