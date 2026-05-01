@@ -3,7 +3,13 @@ import { ArrowUpDown, ArrowUp, ArrowDown, Folder } from 'lucide-react';
 import TreeNode from './TreeNode';
 import { sortBySize, sortByName, sortByType } from '../utils/helpers';
 
-const TreeView = ({ data, onToggle, expandedNodes }) => {
+const TreeView = ({ 
+  data, 
+  onToggle, 
+  expandedNodes, 
+  selectedItems, 
+  onSelect 
+}) => {
   const [sortBy, setSortBy] = useState('size');
   const [sortOrder, setSortOrder] = useState('desc');
 
@@ -66,6 +72,9 @@ const TreeView = ({ data, onToggle, expandedNodes }) => {
     <div className="tree-view">
       {/* 表头 */}
       <div className="tree-header">
+        <div className="header-cell header-select">
+          <span>选择</span>
+        </div>
         <div 
           className="header-cell header-name"
           onClick={() => handleSort('name')}
@@ -102,6 +111,9 @@ const TreeView = ({ data, onToggle, expandedNodes }) => {
             onToggle={onToggle}
             totalSize={data.size}
             expandedNodes={expandedNodes}
+            selectedItems={selectedItems}
+            onSelect={onSelect}
+            rootPath={data.path}
           />
         </div>
       </div>

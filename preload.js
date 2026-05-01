@@ -13,5 +13,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.removeAllListeners('scan-progress');
     ipcRenderer.removeAllListeners('scan-error');
   },
-  generateTestFolder: (basePath) => ipcRenderer.invoke('generate-test-folder', basePath)
+  generateTestFolder: (basePath) => ipcRenderer.invoke('generate-test-folder', basePath),
+  
+  // 删除相关 API
+  deleteFile: (filePath) => ipcRenderer.invoke('delete-file', filePath),
+  deleteFolder: (folderPath, deleteContentOnly = false) => 
+    ipcRenderer.invoke('delete-folder', folderPath, deleteContentOnly),
+  deleteItems: (items) => ipcRenderer.invoke('delete-items', items)
 });
