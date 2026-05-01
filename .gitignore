@@ -1,0 +1,14 @@
+﻿node_modules/
+dist/
+build/
+.vite/
+.cache/
+coverage/
+*.log
+folder-size-test-sample/
+folder-size-test-sample.zip
+测试文件夹结构/
+round*_gitdiff.patch
+round*_gitdiff_stat.txt
+round*_gitdiff_files.txt
+.snapshots/

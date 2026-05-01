@@ -1,0 +1,356 @@
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { exec } = require('child_process');
+
+let mainWindow;
+
+const fileExtensions = [
+  'jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg',
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+  'zip', 'rar', '7z', 'tar', 'gz',
+  'mp4', 'avi', 'mkv', 'mov', 'wmv',
+  'mp3', 'wav', 'flac', 'aac',
+  'js', 'ts', 'jsx', 'tsx',
+  'py', 'pyc', 'json', 'html', 'css',
+  'txt', 'md', 'log'
+];
+
+const extensionToType = {
+  'jpg': '图片', 'jpeg': '图片', 'png': '图片', 'gif': '图片', 'bmp': '图片', 'svg': '图片',
+  'pdf': '文档', 'doc': '文档', 'docx': '文档', 'xls': '文档', 'xlsx': '文档', 'ppt': '文档', 'pptx': '文档',
+  'zip': '压缩包', 'rar': '压缩包', '7z': '压缩包', 'tar': '压缩包', 'gz': '压缩包',
+  'mp4': '视频', 'avi': '视频', 'mkv': '视频', 'mov': '视频', 'wmv': '视频',
+  'mp3': '音频', 'wav': '音频', 'flac': '音频', 'aac': '音频',
+  'js': '代码', 'ts': '代码', 'jsx': '代码', 'tsx': '代码',
+  'py': '代码', 'pyc': '代码', 'json': '数据', 'html': '网页', 'css': '样式',
+  'txt': '文本', 'md': '文档', 'log': '日志'
+};
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js')
+    },
+    title: '文件夹空间占用分析工具',
+    icon: path.join(__dirname, 'icon.png')
+  });
+
+  // 开发模式使用 Vite 开发服务器
+  const isDev = !app.isPackaged;
+  if (isDev) {
+    mainWindow.loadURL('http://localhost:5173');
+    mainWindow.webContents.openDevTools();
+  } else {
+    mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.whenReady().then(createWindow);
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
+});
+
+// IPC 处理
+ipcMain.handle('select-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory']
+  });
+  return result.filePaths[0] || null;
+});
+
+function scanFolder(folderPath, progressCallback, errorCallback) {
+  const results = {
+    name: path.basename(folderPath),
+    path: folderPath,
+    type: '文件夹',
+    size: 0,
+    fileCount: 0,
+    folderCount: 0,
+    children: [],
+    fileTypes: {},
+    errors: []
+  };
+
+  let scanned = 0;
+  let totalItems = 0;
+
+  function countItems(dirPath) {
+    try {
+      const items = fs.readdirSync(dirPath);
+      totalItems += items.length;
+      items.forEach(item => {
+        const fullPath = path.join(dirPath, item);
+        try {
+          const stat = fs.statSync(fullPath);
+          if (stat.isDirectory()) {
+            countItems(fullPath);
+          }
+        } catch (e) {
+          // 忽略权限错误
+        }
+      });
+    } catch (e) {
+      // 忽略权限错误
+    }
+  }
+
+  try {
+    countItems(folderPath);
+  } catch (e) {
+    // 忽略
+  }
+
+  function scanDirectory(dirPath, parentNode) {
+    try {
+      const items = fs.readdirSync(dirPath);
+      
+      items.forEach(item => {
+        const fullPath = path.join(dirPath, item);
+        try {
+          const stat = fs.statSync(fullPath);
+          scanned++;
+
+          if (progressCallback && totalItems > 0) {
+            progressCallback(Math.floor((scanned / totalItems) * 100), item);
+          }
+
+          if (stat.isDirectory()) {
+            const folderNode = {
+              name: item,
+              path: fullPath,
+              type: '文件夹',
+              size: 0,
+              fileCount: 0,
+              folderCount: 0,
+              children: [],
+              fileTypes: {},
+              isExpanded: false
+            };
+
+            scanDirectory(fullPath, folderNode);
+            parentNode.children.push(folderNode);
+            parentNode.size += folderNode.size;
+            parentNode.fileCount += folderNode.fileCount;
+            parentNode.folderCount += folderNode.folderCount + 1;
+
+            // 合并子文件夹的文件类型统计
+            Object.keys(folderNode.fileTypes).forEach(ext => {
+              if (!parentNode.fileTypes[ext]) {
+                parentNode.fileTypes[ext] = { size: 0, count: 0 };
+              }
+              parentNode.fileTypes[ext].size += folderNode.fileTypes[ext].size;
+              parentNode.fileTypes[ext].count += folderNode.fileTypes[ext].count;
+            });
+
+          } else {
+            const ext = path.extname(item).slice(1).toLowerCase();
+            const fileType = extensionToType[ext] || '其他';
+            
+            parentNode.size += stat.size;
+            parentNode.fileCount += 1;
+
+            if (!parentNode.fileTypes[ext]) {
+              parentNode.fileTypes[ext] = { size: 0, count: 0, type: fileType };
+            }
+            parentNode.fileTypes[ext].size += stat.size;
+            parentNode.fileTypes[ext].count += 1;
+
+            parentNode.children.push({
+              name: item,
+              path: fullPath,
+              type: fileType,
+              size: stat.size,
+              extension: ext,
+              isFile: true
+            });
+          }
+        } catch (error) {
+          const errorMsg = {
+            path: fullPath,
+            error: error.message,
+            type: error.code === 'EACCES' ? '无权限' : '扫描失败'
+          };
+          parentNode.errors.push(errorMsg);
+          results.errors.push(errorMsg);
+          if (errorCallback) {
+            errorCallback(errorMsg);
+          }
+        }
+      });
+
+      // 检查是否为空文件夹
+      if (parentNode.children.length === 0 && parentNode.fileCount === 0) {
+        parentNode.isEmpty = true;
+      }
+
+    } catch (error) {
+      const errorMsg = {
+        path: dirPath,
+        error: error.message,
+        type: error.code === 'EACCES' ? '无权限' : '扫描失败'
+      };
+      results.errors.push(errorMsg);
+      if (errorCallback) {
+        errorCallback(errorMsg);
+      }
+    }
+  }
+
+  scanDirectory(folderPath, results);
+  return results;
+}
+
+ipcMain.handle('scan-folder', async (event, folderPath) => {
+  return new Promise((resolve, reject) => {
+    try {
+      const progressCallback = (percent, currentFile) => {
+        mainWindow.webContents.send('scan-progress', { percent, currentFile });
+      };
+
+      const errorCallback = (error) => {
+        mainWindow.webContents.send('scan-error', error);
+      };
+
+      const result = scanFolder(folderPath, progressCallback, errorCallback);
+      resolve(result);
+    } catch (error) {
+      reject(error);
+    }
+  });
+});
+
+// 获取文件夹图标（系统图标）
+ipcMain.handle('get-folder-icon', async (event, folderPath) => {
+  try {
+    // 简单返回默认图标路径，实际项目可以使用系统图标
+    return null;
+  } catch (error) {
+    return null;
+  }
+});
+
+// 生成测试文件夹
+ipcMain.handle('generate-test-folder', async (event, basePath) => {
+  const testFolder = path.join(basePath, '测试文件夹结构');
+  
+  try {
+    if (fs.existsSync(testFolder)) {
+      // 删除已存在的测试文件夹
+      const deleteFolderRecursive = (folderPath) => {
+        if (fs.existsSync(folderPath)) {
+          fs.readdirSync(folderPath).forEach(file => {
+            const curPath = path.join(folderPath, file);
+            if (fs.lstatSync(curPath).isDirectory()) {
+              deleteFolderRecursive(curPath);
+            } else {
+              fs.unlinkSync(curPath);
+            }
+          });
+          fs.rmdirSync(folderPath);
+        }
+      };
+      deleteFolderRecursive(testFolder);
+    }
+
+    // 创建文件夹结构
+    const folders = [
+      '文档',
+      '图片',
+      '视频',
+      '音乐',
+      '代码',
+      '压缩包',
+      '文档/旧文档',
+      '图片/截图',
+      '图片/照片/2024',
+      '图片/照片/2023',
+      '视频/电影',
+      '视频/教程',
+      '代码/前端',
+      '代码/后端',
+      '代码/前端/react',
+      '代码/前端/vue',
+      '空文件夹'
+    ];
+
+    folders.forEach(folder => {
+      const fullPath = path.join(testFolder, folder);
+      fs.mkdirSync(fullPath, { recursive: true });
+    });
+
+    // 生成测试文件（实际文件内容）
+    const createTestFile = (filePath, content) => {
+      fs.writeFileSync(filePath, content, 'utf8');
+    };
+
+    // 文档类文件
+    createTestFile(path.join(testFolder, '文档', '报告.pdf'), 'PDF文档内容');
+    createTestFile(path.join(testFolder, '文档', '合同.docx'), 'Word文档内容');
+    createTestFile(path.join(testFolder, '文档', '数据.xlsx'), 'Excel表格内容');
+    createTestFile(path.join(testFolder, '文档', '演示.pptx'), 'PPT演示内容');
+    createTestFile(path.join(testFolder, '文档', '旧文档', '存档.doc'), '旧Word文档');
+    createTestFile(path.join(testFolder, '文档', '说明.txt'), '纯文本说明文件');
+
+    // 图片类文件
+    createTestFile(path.join(testFolder, '图片', '风景.jpg'), 'JPG图片模拟');
+    createTestFile(path.join(testFolder, '图片', '图标.png'), 'PNG图标模拟');
+    createTestFile(path.join(testFolder, '图片', '截图', '截图01.png'), '截图内容');
+    createTestFile(path.join(testFolder, '图片', '照片', '2024', '照片001.jpg'), '2024年照片');
+    createTestFile(path.join(testFolder, '图片', '照片', '2024', '照片002.jpg'), '2024年照片');
+    createTestFile(path.join(testFolder, '图片', '照片', '2023', '老照片.jpg'), '2023年照片');
+    createTestFile(path.join(testFolder, '图片', '照片', '2023', '相册.png'), '2023年相册');
+
+    // 视频类文件
+    createTestFile(path.join(testFolder, '视频', '电影', '影片.mp4'), 'MP4视频模拟');
+    createTestFile(path.join(testFolder, '视频', '教程', '教学视频.mp4'), '教学视频内容');
+    createTestFile(path.join(testFolder, '视频', '宣传片.avi'), 'AVI视频格式');
+
+    // 音乐类文件
+    createTestFile(path.join(testFolder, '音乐', '歌曲.mp3'), 'MP3音频模拟');
+    createTestFile(path.join(testFolder, '音乐', '音乐.wav'), 'WAV音频格式');
+    createTestFile(path.join(testFolder, '音乐', '铃声.flac'), 'FLAC无损音频');
+
+    // 代码类文件
+    createTestFile(path.join(testFolder, '代码', 'main.js'), '// JavaScript 代码\nconst hello = "Hello World";\nconsole.log(hello);');
+    createTestFile(path.join(testFolder, '代码', 'app.py'), '# Python 代码\ndef hello():\n    print("Hello World")\n');
+    createTestFile(path.join(testFolder, '代码', 'config.json'), '{"name": "test", "version": "1.0"}');
+    createTestFile(path.join(testFolder, '代码', '前端', 'index.html'), '<html><body>Hello</body></html>');
+    createTestFile(path.join(testFolder, '代码', '前端', 'style.css'), 'body { color: red; }');
+    createTestFile(path.join(testFolder, '代码', '前端', 'react', 'App.jsx'), 'import React from "react";\nexport default function App() { return <div>App</div>; }');
+    createTestFile(path.join(testFolder, '代码', '前端', 'vue', 'App.vue'), '<template><div>App</div></template>');
+    createTestFile(path.join(testFolder, '代码', '后端', 'server.js'), 'const express = require("express");');
+    createTestFile(path.join(testFolder, '代码', '后端', 'api.ts'), 'import express from "express";');
+
+    // 压缩包类文件
+    createTestFile(path.join(testFolder, '压缩包', '归档.zip'), 'ZIP压缩包模拟');
+    createTestFile(path.join(testFolder, '压缩包', '备份.rar'), 'RAR压缩包模拟');
+    createTestFile(path.join(testFolder, '压缩包', '数据.7z'), '7z压缩包模拟');
+
+    // 根目录文件
+    createTestFile(path.join(testFolder, 'README.md'), '# 测试文件夹\n这是一个用于测试的文件夹结构。');
+    createTestFile(path.join(testFolder, 'package.json'), '{"name": "test"}');
+    createTestFile(path.join(testFolder, 'logo.svg'), '<svg></svg>');
+
+    return { success: true, path: testFolder };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
