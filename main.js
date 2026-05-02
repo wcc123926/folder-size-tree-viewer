@@ -164,7 +164,8 @@ function scanFolder(folderPath, progressCallback, errorCallback) {
               folderCount: 0,
               children: [],
               fileTypes: {},
-              isExpanded: false
+              isExpanded: false,
+              modifiedAt: stat.mtimeMs
             };
 
             scanDirectory(fullPath, folderNode);
@@ -205,7 +206,8 @@ function scanFolder(folderPath, progressCallback, errorCallback) {
               type: fileType,
               size: stat.size,
               extension: ext,
-              isFile: true
+              isFile: true,
+              modifiedAt: stat.mtimeMs
             });
           }
         } catch (error) {
