@@ -16,9 +16,10 @@ import TreeView from './components/TreeView';
 import ProgressBar from './components/ProgressBar';
 import ErrorPanel from './components/ErrorPanel';
 import FileTypeStats from './components/FileTypeStats';
+import SuggestedDeletion from './components/SuggestedDeletion';
 import DeleteConfirmModal from './components/DeleteConfirmModal';
 import DeleteResultModal from './components/DeleteResultModal';
-import { formatSize } from './utils/helpers';
+import { formatSize, generateDeletionSuggestions } from './utils/helpers';
 import './App.css';
 
 const { electronAPI } = window;
@@ -83,6 +84,15 @@ function App() {
 
     return { folders, files, totalSize };
   }, [selectedItems, scanData]);
+
+  // 生成建议删除列表
+  const deletionSuggestions = useMemo(() => {
+    if (!scanData) return null;
+    return generateDeletionSuggestions(scanData, {
+      largeFileThreshold: 10 * 1024 * 1024,
+      oldFileDaysThreshold: 30
+    });
+  }, [scanData]);
 
   // 选择文件夹
   const handleSelectFolder = useCallback(async () => {
@@ -457,13 +467,13 @@ function App() {
               </div>
             )}
 
-            {/* 主内容区域 - 左右布局 */}
+            {/* 主内容区域 - 左右两栏布局 */}
             <div className="content-area">
-              {/* 左侧 - 统计面板（路径概览 + 文件类型统计） */}
-              <div className="left-stats-panel">
+              {/* 左侧 - 固定宽度侧栏（路径概览 + 文件类型统计 + 建议删除） */}
+              <div className="sidebar-panel">
                 {/* 路径概览 */}
                 {scanData && (
-                  <div className="path-overview-card">
+                  <div className="sidebar-card path-overview-card">
                     <h3 className="card-title">路径概览</h3>
                     <div className="overview-path">
                       <span className="overview-label">当前路径</span>
@@ -499,7 +509,7 @@ function App() {
 
                 {/* 文件类型统计 */}
                 {showStats && scanData && scanData.fileTypes && (
-                  <div className="file-type-stats-card">
+                  <div className="sidebar-card file-type-stats-card">
                     <h3 className="card-title">文件类型统计</h3>
                     <div className="stats-container">
                       <FileTypeStats 
@@ -509,10 +519,22 @@ function App() {
                     </div>
                   </div>
                 )}
+
+                {/* 建议删除 */}
+                {deletionSuggestions && (
+                  <div className="sidebar-card suggested-deletion-wrapper">
+                    <SuggestedDeletion 
+                      suggestions={deletionSuggestions}
+                      selectedItems={selectedItems}
+                      onSelectItem={handleSelectItem}
+                      scanData={scanData}
+                    />
+                  </div>
+                )}
               </div>
 
-              {/* 右侧 - 树形视图和删除操作（主要操作区域） */}
-              <div className="right-tree-panel">
+              {/* 右侧 - 主要操作区（文件树 + 勾选统计 + 删除操作） */}
+              <div className="main-panel">
                 {/* 树形视图标题栏 */}
                 <div className="tree-header-bar">
                   <h3 className="tree-panel-title">文件树形结构</h3>
