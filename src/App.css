@@ -1980,8 +1980,8 @@
   flex-shrink: 0;
 }
 
-/* 响应式调整 */
-@media (max-width: 1200px) {
+/* 响应式调整 - 仅在非常小的窗口下才上下堆叠 */
+@media (max-width: 800px) {
   .stats-list {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
@@ -1990,13 +1990,22 @@
     grid-template-columns: repeat(2, 1fr);
   }
   
+  /* 小屏幕时上下堆叠 */
   .content-area {
     flex-direction: column;
   }
   
-  .left-stats-panel {
+  .sidebar-panel {
     width: 100%;
-    max-height: 300px;
+    max-height: 400px;
+  }
+  
+  .main-panel {
+    min-height: 400px;
+  }
+  
+  .sidebar-card.suggested-deletion-wrapper {
+    max-height: 200px;
   }
   
   .file-type-stats-card {
@@ -2143,38 +2152,6 @@
   border-radius: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   overflow: hidden;
-}
-
-/* 确保 content-area 在窗口足够宽时保持左右并排 */
-@media (min-width: 1200px) {
-  .content-area {
-    flex-direction: row !important;
-  }
-  
-  .sidebar-panel {
-    width: 380px !important;
-    max-height: none !important;
-  }
-  
-  .main-panel {
-    flex: 1 !important;
-  }
-}
-
-/* 响应式：小屏幕时上下排列 */
-@media (max-width: 1199px) {
-  .content-area {
-    flex-direction: column;
-  }
-  
-  .sidebar-panel {
-    width: 100%;
-    max-height: 400px;
-  }
-  
-  .sidebar-card.suggested-deletion-wrapper {
-    max-height: 200px;
-  }
 }
 
 /* ==================== 建议删除组件样式 ==================== */
