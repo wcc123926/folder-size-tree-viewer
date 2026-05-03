@@ -19,6 +19,8 @@ import FileTypeStats from './components/FileTypeStats';
 import SuggestedDeletion from './components/SuggestedDeletion';
 import DeleteConfirmModal from './components/DeleteConfirmModal';
 import DeleteResultModal from './components/DeleteResultModal';
+import RecycleBinManager from './components/RecycleBinManager';
+import RecycleBinModal from './components/RecycleBinModal';
 import { formatSize, generateDeletionSuggestions } from './utils/helpers';
 import './App.css';
 
@@ -42,6 +44,25 @@ function App() {
   const [showDeleteResult, setShowDeleteResult] = useState(false);
   const [deleteResult, setDeleteResult] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // 回收站相关状态
+  const [recycleBinStats, setRecycleBinStats] = useState(null);
+  const [showRecycleBinModal, setShowRecycleBinModal] = useState(false);
+
+  // 加载回收站统计
+  const loadRecycleBinStats = useCallback(async () => {
+    try {
+      const stats = await electronAPI.getRecycleBinStats();
+      setRecycleBinStats(stats);
+    } catch (error) {
+      console.error('获取回收站统计失败:', error);
+    }
+  }, []);
+
+  // 初始化时加载回收站统计
+  useEffect(() => {
+    loadRecycleBinStats();
+  }, [loadRecycleBinStats]);
 
   // 计算选中项目的统计信息
   const selectedStats = useMemo(() => {
@@ -247,7 +268,7 @@ function App() {
     return filteredPaths;
   }, []);
 
-  // 执行删除
+  // 执行删除（移动到回收站）
   const handleDelete = useCallback(async () => {
     if (selectedItems.size === 0) return;
     
@@ -263,11 +284,27 @@ function App() {
         deleteContentOnly: false
       }));
 
-      const result = await electronAPI.deleteItems(itemsToDelete);
+      // 使用移动到回收站 API，而非永久删除
+      const result = await electronAPI.moveToRecycleBin(itemsToDelete);
       
-      setDeleteResult(result);
+      // 转换结果格式以兼容 DeleteResultModal
+      const compatibleResult = {
+        success: result.success || [],
+        failed: result.failed || [],
+        skipped: result.skipped || [],
+        totalSize: result.totalSize || 0,
+        deletedCount: result.movedCount || 0,
+        failedCount: result.failedCount || 0,
+        skippedCount: result.skippedCount || 0,
+        batchId: result.batchId
+      };
+      
+      setDeleteResult(compatibleResult);
       setShowDeleteResult(true);
       setSelectedItems(new Set());
+
+      // 刷新回收站统计
+      await loadRecycleBinStats();
 
     } catch (error) {
       console.error('删除失败:', error);
@@ -288,7 +325,7 @@ function App() {
     } finally {
       setIsDeleting(false);
     }
-  }, [selectedItems, filterDuplicatePaths]);
+  }, [selectedItems, filterDuplicatePaths, loadRecycleBinStats]);
 
   // 删除完成后刷新
   const handleRefreshAfterDelete = useCallback(() => {
@@ -531,6 +568,12 @@ function App() {
                     />
                   </div>
                 )}
+
+                {/* 回收站管理器 */}
+                <RecycleBinManager 
+                  onOpenModal={() => setShowRecycleBinModal(true)}
+                  onRefreshStats={loadRecycleBinStats}
+                />
               </div>
 
               {/* 右侧 - 主要操作区（文件树 + 勾选统计 + 删除操作） */}
@@ -609,6 +652,7 @@ function App() {
         selectedItems={selectedItems}
         scanData={scanData}
         isDeleting={isDeleting}
+        recycleBinStats={recycleBinStats}
       />
 
       {/* 删除结果对话框 */}
@@ -624,6 +668,14 @@ function App() {
         }}
         deleteResult={deleteResult}
         onRefresh={handleRefreshAfterDelete}
+      />
+
+      {/* 回收站管理模态框 */}
+      <RecycleBinModal
+        isOpen={showRecycleBinModal}
+        onClose={() => setShowRecycleBinModal(false)}
+        onRefreshStats={loadRecycleBinStats}
+        onRefreshTreeView={handleRefreshAfterDelete}
       />
     </div>
   );

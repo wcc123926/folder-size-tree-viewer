@@ -3,6 +3,564 @@ const path = require('path');
 const fs = require('fs');
 const { exec } = require('child_process');
 
+// 回收站相关常量
+const RECYCLE_BIN_DIR = path.join(app.getPath('userData'), 'recycle-bin');
+const BATCHES_FILE = path.join(RECYCLE_BIN_DIR, 'batches.json');
+
+// 初始化回收站目录
+function initRecycleBin() {
+  if (!fs.existsSync(RECYCLE_BIN_DIR)) {
+    fs.mkdirSync(RECYCLE_BIN_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(BATCHES_FILE)) {
+    fs.writeFileSync(BATCHES_FILE, JSON.stringify([], null, 2), 'utf8');
+  }
+}
+
+// 确保回收站目录存在
+initRecycleBin();
+
+// 生成唯一批次ID
+function generateBatchId() {
+  const timestamp = Date.now();
+  const random = Math.random().toString(36).substring(2, 8);
+  return `batch_${timestamp}_${random}`;
+}
+
+// 读取批次记录
+function readBatches() {
+  try {
+    if (fs.existsSync(BATCHES_FILE)) {
+      const content = fs.readFileSync(BATCHES_FILE, 'utf8');
+      return JSON.parse(content);
+    }
+  } catch (error) {
+    console.error('读取批次记录失败:', error);
+  }
+  return [];
+}
+
+// 保存批次记录
+function saveBatches(batches) {
+  try {
+    fs.writeFileSync(BATCHES_FILE, JSON.stringify(batches, null, 2), 'utf8');
+  } catch (error) {
+    console.error('保存批次记录失败:', error);
+  }
+}
+
+// 计算路径总大小（包括子目录）
+function calculatePathSize(targetPath) {
+  let totalSize = 0;
+  
+  if (!fs.existsSync(targetPath)) return 0;
+  
+  const stat = fs.statSync(targetPath);
+  
+  if (stat.isFile()) {
+    return stat.size;
+  }
+  
+  if (stat.isDirectory()) {
+    const items = fs.readdirSync(targetPath);
+    items.forEach(item => {
+      const itemPath = path.join(targetPath, item);
+      totalSize += calculatePathSize(itemPath);
+    });
+  }
+  
+  return totalSize;
+}
+
+// 移动单个文件/文件夹到回收站
+function moveToRecycleBin(sourcePath, batchDir, batchId) {
+  if (!fs.existsSync(sourcePath)) {
+    return {
+      success: false,
+      path: sourcePath,
+      reason: '路径不存在',
+      type: 'not_found'
+    };
+  }
+
+  try {
+    const stat = fs.statSync(sourcePath);
+    const fileName = path.basename(sourcePath);
+    const destPath = path.join(batchDir, fileName);
+    
+    // 如果目标已存在，添加时间戳避免冲突
+    let finalDestPath = destPath;
+    let counter = 1;
+    while (fs.existsSync(finalDestPath)) {
+      const ext = path.extname(fileName);
+      const nameWithoutExt = path.basename(fileName, ext);
+      const newName = `${nameWithoutExt}_${counter}${ext}`;
+      finalDestPath = path.join(batchDir, newName);
+      counter++;
+    }
+
+    // 计算大小
+    const size = calculatePathSize(sourcePath);
+    
+    // 移动文件/文件夹
+    fs.renameSync(sourcePath, finalDestPath);
+    
+    return {
+      success: true,
+      path: sourcePath,
+      originalPath: sourcePath,
+      trashPath: finalDestPath,
+      type: stat.isDirectory() ? 'folder' : 'file',
+      size: size,
+      name: fileName
+    };
+  } catch (error) {
+    console.error('移动到回收站失败:', error);
+    return {
+      success: false,
+      path: sourcePath,
+      reason: error.message,
+      type: 'move_failed',
+      error: error.message
+    };
+  }
+}
+
+// 批量移动到回收站
+function moveItemsToRecycleBin(items) {
+  const batchId = generateBatchId();
+  const batchDir = path.join(RECYCLE_BIN_DIR, batchId);
+  
+  // 创建批次目录
+  if (!fs.existsSync(batchDir)) {
+    fs.mkdirSync(batchDir, { recursive: true });
+  }
+
+  const results = {
+    success: [],
+    failed: [],
+    skipped: [],
+    totalSize: 0,
+    movedCount: 0,
+    failedCount: 0,
+    skippedCount: 0,
+    batchId: batchId,
+    batchDir: batchDir
+  };
+
+  // 过滤和排序（避免重复处理）
+  const sortedItems = [...items].sort((a, b) => a.path.length - b.path.length);
+  const filteredItems = [];
+  
+  sortedItems.forEach(item => {
+    const isSubPath = filteredItems.some(filteredItem => 
+      item.path.startsWith(filteredItem.path + '\\') || 
+      item.path.startsWith(filteredItem.path + '/')
+    );
+    if (!isSubPath) {
+      filteredItems.push(item);
+    }
+  });
+
+  // 处理过滤后的路径
+  filteredItems.forEach(item => {
+    if (!fs.existsSync(item.path)) {
+      results.skipped.push({
+        path: item.path,
+        reason: '路径不存在',
+        type: 'not_found'
+      });
+      results.skippedCount++;
+      return;
+    }
+
+    const result = moveToRecycleBin(item.path, batchDir, batchId);
+    
+    if (result.success) {
+      results.success.push(result);
+      results.totalSize += result.size;
+      results.movedCount++;
+    } else {
+      results.failed.push(result);
+      results.failedCount++;
+    }
+  });
+
+  // 如果有成功移动的项目，保存批次记录
+  if (results.movedCount > 0) {
+    const batchInfo = {
+      id: batchId,
+      createdAt: Date.now(),
+      totalSize: results.totalSize,
+      itemCount: results.movedCount,
+      items: results.success,
+      batchDir: batchDir
+    };
+
+    const batches = readBatches();
+    batches.unshift(batchInfo);
+    saveBatches(batches);
+  }
+
+  // 如果完全失败，删除空的批次目录
+  if (results.movedCount === 0 && fs.existsSync(batchDir)) {
+    try {
+      fs.rmdirSync(batchDir);
+    } catch (e) {
+      // 忽略删除错误
+    }
+  }
+
+  return results;
+}
+
+// 恢复单个文件/文件夹
+function restoreItem(batchId, itemOriginalPath) {
+  const batches = readBatches();
+  const batch = batches.find(b => b.id === batchId);
+  
+  if (!batch) {
+    return {
+      success: false,
+      reason: '批次不存在',
+      type: 'batch_not_found'
+    };
+  }
+
+  const item = batch.items.find(i => i.originalPath === itemOriginalPath);
+  
+  if (!item) {
+    return {
+      success: false,
+      reason: '项目不存在于该批次',
+      type: 'item_not_found'
+    };
+  }
+
+  if (!fs.existsSync(item.trashPath)) {
+    return {
+      success: false,
+      reason: '文件已不在回收站中',
+      type: 'not_in_trash'
+    };
+  }
+
+  try {
+    // 确保目标目录存在
+    const destDir = path.dirname(item.originalPath);
+    if (!fs.existsSync(destDir)) {
+      fs.mkdirSync(destDir, { recursive: true });
+    }
+
+    // 如果目标已存在，添加时间戳
+    let finalDestPath = item.originalPath;
+    let counter = 1;
+    while (fs.existsSync(finalDestPath)) {
+      const ext = path.extname(item.originalPath);
+      const nameWithoutExt = path.basename(item.originalPath, ext);
+      const newName = `${nameWithoutExt}_restored_${counter}${ext}`;
+      finalDestPath = path.join(path.dirname(item.originalPath), newName);
+      counter++;
+    }
+
+    // 移动回原位置
+    fs.renameSync(item.trashPath, finalDestPath);
+
+    // 更新批次记录
+    const updatedItems = batch.items.filter(i => i.originalPath !== itemOriginalPath);
+    batch.items = updatedItems;
+    batch.itemCount = updatedItems.length;
+    batch.totalSize = updatedItems.reduce((sum, i) => sum + (i.size || 0), 0);
+
+    // 如果批次为空，删除批次
+    if (batch.items.length === 0) {
+      const index = batches.findIndex(b => b.id === batchId);
+      if (index > -1) {
+        batches.splice(index, 1);
+      }
+      // 删除批次目录
+      try {
+        if (fs.existsSync(batch.batchDir)) {
+          fs.rmdirSync(batch.batchDir, { recursive: true });
+        }
+      } catch (e) {
+        // 忽略
+      }
+    }
+
+    saveBatches(batches);
+
+    return {
+      success: true,
+      originalPath: item.originalPath,
+      restoredPath: finalDestPath,
+      type: item.type,
+      size: item.size
+    };
+  } catch (error) {
+    console.error('恢复文件失败:', error);
+    return {
+      success: false,
+      reason: error.message,
+      type: 'restore_failed',
+      error: error.message
+    };
+  }
+}
+
+// 恢复整个批次
+function restoreBatch(batchId) {
+  const batches = readBatches();
+  const batch = batches.find(b => b.id === batchId);
+  
+  if (!batch) {
+    return {
+      success: false,
+      reason: '批次不存在',
+      type: 'batch_not_found'
+    };
+  }
+
+  const results = {
+    success: [],
+    failed: [],
+    totalSize: 0,
+    restoredCount: 0,
+    failedCount: 0
+  };
+
+  // 复制要恢复的项目列表
+  const itemsToRestore = [...batch.items];
+
+  itemsToRestore.forEach(item => {
+    const result = restoreItem(batchId, item.originalPath);
+    
+    if (result.success) {
+      results.success.push(result);
+      results.totalSize += result.size;
+      results.restoredCount++;
+    } else {
+      results.failed.push({
+        ...item,
+        ...result
+      });
+      results.failedCount++;
+    }
+  });
+
+  return results;
+}
+
+// 永久删除单个文件
+function permanentlyDeleteItem(batchId, itemOriginalPath) {
+  const batches = readBatches();
+  const batch = batches.find(b => b.id === batchId);
+  
+  if (!batch) {
+    return {
+      success: false,
+      reason: '批次不存在',
+      type: 'batch_not_found'
+    };
+  }
+
+  const item = batch.items.find(i => i.originalPath === itemOriginalPath);
+  
+  if (!item) {
+    return {
+      success: false,
+      reason: '项目不存在于该批次',
+      type: 'item_not_found'
+    };
+  }
+
+  try {
+    // 永久删除
+    if (fs.existsSync(item.trashPath)) {
+      const stat = fs.statSync(item.trashPath);
+      
+      if (stat.isDirectory()) {
+        // 删除目录及其内容
+        const deleteFolderRecursive = (folderPath) => {
+          if (fs.existsSync(folderPath)) {
+            fs.readdirSync(folderPath).forEach(file => {
+              const curPath = path.join(folderPath, file);
+              if (fs.lstatSync(curPath).isDirectory()) {
+                deleteFolderRecursive(curPath);
+              } else {
+                fs.unlinkSync(curPath);
+              }
+            });
+            fs.rmdirSync(folderPath);
+          }
+        };
+        deleteFolderRecursive(item.trashPath);
+      } else {
+        fs.unlinkSync(item.trashPath);
+      }
+    }
+
+    // 更新批次记录
+    const updatedItems = batch.items.filter(i => i.originalPath !== itemOriginalPath);
+    batch.items = updatedItems;
+    batch.itemCount = updatedItems.length;
+    batch.totalSize = updatedItems.reduce((sum, i) => sum + (i.size || 0), 0);
+
+    // 如果批次为空，删除批次
+    if (batch.items.length === 0) {
+      const index = batches.findIndex(b => b.id === batchId);
+      if (index > -1) {
+        batches.splice(index, 1);
+      }
+      try {
+        if (fs.existsSync(batch.batchDir)) {
+          fs.rmdirSync(batch.batchDir, { recursive: true });
+        }
+      } catch (e) {
+        // 忽略
+      }
+    }
+
+    saveBatches(batches);
+
+    return {
+      success: true,
+      originalPath: item.originalPath,
+      type: item.type,
+      size: item.size
+    };
+  } catch (error) {
+    console.error('永久删除失败:', error);
+    return {
+      success: false,
+      reason: error.message,
+      type: 'delete_failed',
+      error: error.message
+    };
+  }
+}
+
+// 永久删除整个批次
+function permanentlyDeleteBatch(batchId) {
+  const batches = readBatches();
+  const batch = batches.find(b => b.id === batchId);
+  
+  if (!batch) {
+    return {
+      success: false,
+      reason: '批次不存在',
+      type: 'batch_not_found'
+    };
+  }
+
+  try {
+    // 删除批次目录
+    if (fs.existsSync(batch.batchDir)) {
+      const deleteFolderRecursive = (folderPath) => {
+        if (fs.existsSync(folderPath)) {
+          fs.readdirSync(folderPath).forEach(file => {
+            const curPath = path.join(folderPath, file);
+            if (fs.lstatSync(curPath).isDirectory()) {
+              deleteFolderRecursive(curPath);
+            } else {
+              fs.unlinkSync(curPath);
+            }
+          });
+          fs.rmdirSync(folderPath);
+        }
+      };
+      deleteFolderRecursive(batch.batchDir);
+    }
+
+    // 从批次记录中移除
+    const index = batches.findIndex(b => b.id === batchId);
+    if (index > -1) {
+      batches.splice(index, 1);
+    }
+    saveBatches(batches);
+
+    return {
+      success: true,
+      batchId: batchId,
+      itemCount: batch.itemCount,
+      totalSize: batch.totalSize
+    };
+  } catch (error) {
+    console.error('永久删除批次失败:', error);
+    return {
+      success: false,
+      reason: error.message,
+      type: 'delete_failed',
+      error: error.message
+    };
+  }
+}
+
+// 清空整个回收站
+function emptyRecycleBin() {
+  const batches = readBatches();
+  let totalDeletedSize = 0;
+  let totalDeletedCount = 0;
+
+  batches.forEach(batch => {
+    try {
+      if (fs.existsSync(batch.batchDir)) {
+        const deleteFolderRecursive = (folderPath) => {
+          if (fs.existsSync(folderPath)) {
+            fs.readdirSync(folderPath).forEach(file => {
+              const curPath = path.join(folderPath, file);
+              if (fs.lstatSync(curPath).isDirectory()) {
+                deleteFolderRecursive(curPath);
+              } else {
+                fs.unlinkSync(curPath);
+              }
+            });
+            fs.rmdirSync(folderPath);
+          }
+        };
+        deleteFolderRecursive(batch.batchDir);
+      }
+      totalDeletedSize += batch.totalSize;
+      totalDeletedCount += batch.itemCount;
+    } catch (error) {
+      console.error('清空回收站失败:', error);
+    }
+  });
+
+  // 清空批次记录
+  saveBatches([]);
+
+  return {
+    success: true,
+    totalDeletedSize,
+    totalDeletedCount
+  };
+}
+
+// 获取回收站统计信息
+function getRecycleBinStats() {
+  const batches = readBatches();
+  let totalSize = 0;
+  let totalItems = 0;
+
+  batches.forEach(batch => {
+    totalSize += batch.totalSize;
+    totalItems += batch.itemCount;
+  });
+
+  return {
+    totalSize,
+    totalItems,
+    batchCount: batches.length,
+    recycleBinDir: RECYCLE_BIN_DIR
+  };
+}
+
+// 获取所有批次列表
+function getBatches() {
+  return readBatches();
+}
+
 let mainWindow;
 
 const fileExtensions = [
@@ -737,4 +1295,46 @@ ipcMain.handle('generate-test-folder', async (event, basePath) => {
   } catch (error) {
     return { success: false, error: error.message };
   }
+});
+
+// ==================== 回收站 IPC 处理 ====================
+
+// 移动到回收站
+ipcMain.handle('move-to-recycle-bin', async (event, items) => {
+  return moveItemsToRecycleBin(items);
+});
+
+// 获取回收站统计
+ipcMain.handle('get-recycle-bin-stats', async () => {
+  return getRecycleBinStats();
+});
+
+// 获取所有批次
+ipcMain.handle('get-batches', async () => {
+  return getBatches();
+});
+
+// 恢复单个文件
+ipcMain.handle('restore-item', async (event, batchId, itemOriginalPath) => {
+  return restoreItem(batchId, itemOriginalPath);
+});
+
+// 恢复整个批次
+ipcMain.handle('restore-batch', async (event, batchId) => {
+  return restoreBatch(batchId);
+});
+
+// 永久删除单个文件
+ipcMain.handle('permanently-delete-item', async (event, batchId, itemOriginalPath) => {
+  return permanentlyDeleteItem(batchId, itemOriginalPath);
+});
+
+// 永久删除整个批次
+ipcMain.handle('permanently-delete-batch', async (event, batchId) => {
+  return permanentlyDeleteBatch(batchId);
+});
+
+// 清空回收站
+ipcMain.handle('empty-recycle-bin', async () => {
+  return emptyRecycleBin();
 });
