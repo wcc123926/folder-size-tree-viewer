@@ -24,7 +24,25 @@ import RecycleBinModal from './components/RecycleBinModal';
 import { formatSize, generateDeletionSuggestions } from './utils/helpers';
 import './App.css';
 
-const { electronAPI } = window;
+const electronAPI = window.electronAPI || {
+  selectFolder: () => Promise.resolve(null),
+  scanFolder: () => Promise.resolve(null),
+  onScanProgress: () => {},
+  onScanError: () => {},
+  removeAllListeners: () => {},
+  generateTestFolder: () => Promise.resolve({ success: false }),
+  deleteFile: () => Promise.resolve({ success: false }),
+  deleteFolder: () => Promise.resolve({ success: false }),
+  deleteItems: () => Promise.resolve({ success: [], failed: [], skipped: [], totalSize: 0, deletedCount: 0, failedCount: 0, skippedCount: 0 }),
+  moveToRecycleBin: () => Promise.resolve({ success: [], failed: [], skipped: [], totalSize: 0, movedCount: 0, failedCount: 0, skippedCount: 0 }),
+  getRecycleBinStats: () => Promise.resolve({ totalSize: 0, totalItems: 0, batchCount: 0, recycleBinDir: '' }),
+  getBatches: () => Promise.resolve([]),
+  restoreItem: () => Promise.resolve({ success: false, reason: 'Electron API not available' }),
+  restoreBatch: () => Promise.resolve({ success: [], failed: [], totalSize: 0, restoredCount: 0, failedCount: 0 }),
+  permanentlyDeleteItem: () => Promise.resolve({ success: false, reason: 'Electron API not available' }),
+  permanentlyDeleteBatch: () => Promise.resolve({ success: false, reason: 'Electron API not available' }),
+  emptyRecycleBin: () => Promise.resolve({ success: false, reason: 'Electron API not available' })
+};
 
 function App() {
   const [selectedFolder, setSelectedFolder] = useState(null);
