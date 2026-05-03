@@ -10,12 +10,18 @@ import {
   RefreshCw,
   RotateCcw,
   AlertTriangle,
-  CheckCircle,
-  EmptyTrash
+  CheckCircle
 } from 'lucide-react';
 import { formatSize, formatRelativeTime } from '../utils/helpers';
 
-const { electronAPI } = window;
+const electronAPI = window.electronAPI || {
+  getBatches: () => Promise.resolve([]),
+  restoreItem: () => Promise.resolve({ success: false, reason: 'Electron API not available' }),
+  restoreBatch: () => Promise.resolve({ success: [], failed: [], totalSize: 0, restoredCount: 0, failedCount: 0 }),
+  permanentlyDeleteItem: () => Promise.resolve({ success: false, reason: 'Electron API not available' }),
+  permanentlyDeleteBatch: () => Promise.resolve({ success: false, reason: 'Electron API not available' }),
+  emptyRecycleBin: () => Promise.resolve({ success: false, reason: 'Electron API not available' })
+};
 
 const RecycleBinModal = ({ 
   isOpen, 
@@ -234,7 +240,7 @@ const RecycleBinModal = ({
                 onClick={handleEmptyRecycleBin}
                 disabled={isProcessing}
               >
-                <EmptyTrash size={14} />
+                <Trash2 size={14} />
                 <span>清空回收站</span>
               </button>
             )}

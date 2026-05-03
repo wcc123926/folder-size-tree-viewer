@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import { formatSize } from '../utils/helpers';
 
-const { electronAPI } = window;
+const electronAPI = window.electronAPI || {
+  getRecycleBinStats: () => Promise.resolve({ totalSize: 0, totalItems: 0, batchCount: 0, recycleBinDir: '' })
+};
 
 const RecycleBinManager = ({ 
   onOpenModal,
