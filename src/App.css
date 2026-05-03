@@ -2549,3 +2549,645 @@
   color: #F59E0B;
   flex-shrink: 0;
 }
+
+/* ==================== 回收站管理器样式 ==================== */
+.recycle-bin-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.recycle-bin-card.loading {
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.recycle-bin-card .loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #64748B;
+  font-size: 13px;
+}
+
+.recycle-bin-card .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.recycle-bin-card .card-title-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recycle-bin-card .card-icon {
+  width: 24px;
+  height: 24px;
+  color: #64748B;
+}
+
+.recycle-bin-card .card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1E293B;
+}
+
+.recycle-bin-card .empty-recycle-bin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.recycle-bin-card .empty-icon-wrapper {
+  margin-bottom: 12px;
+}
+
+.recycle-bin-card .empty-icon {
+  opacity: 0.6;
+}
+
+.recycle-bin-card .empty-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  margin: 0 0 4px 0;
+}
+
+.recycle-bin-card .empty-subtext {
+  font-size: 12px;
+  color: #64748B;
+  margin: 0;
+}
+
+.recycle-bin-stats {
+  padding: 16px 20px;
+}
+
+.recycle-bin-stats .stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.recycle-bin-stats .stat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: #F8FAFC;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+}
+
+.recycle-bin-stats .stat-icon-wrapper {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(74, 144, 226, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4A90E2;
+  flex-shrink: 0;
+}
+
+.recycle-bin-stats .stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.recycle-bin-stats .stat-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1E293B;
+  white-space: nowrap;
+}
+
+.recycle-bin-stats .stat-value.highlight {
+  color: #2563EB;
+}
+
+.recycle-bin-stats .stat-label {
+  font-size: 11px;
+  color: #64748B;
+  font-weight: 500;
+}
+
+.recycle-bin-stats .manage-btn {
+  width: 100%;
+  justify-content: center;
+  background: linear-gradient(135deg, #4A90E2 0%, #357ABD 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(74, 144, 226, 0.3);
+}
+
+.recycle-bin-stats .manage-btn:hover {
+  background: linear-gradient(135deg, #357ABD 0%, #2c6aa0 100%);
+  box-shadow: 0 4px 16px rgba(74, 144, 226, 0.4);
+}
+
+/* ==================== 安全删除确认框样式 ==================== */
+.info-icon {
+  background: linear-gradient(135deg, #DBEAFE 0%, #BFDBFE 100%);
+  color: #2563EB;
+}
+
+.safe-delete-info-box {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+  border: 1px solid #93C5FD;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.safe-delete-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #2563EB;
+}
+
+.safe-delete-text {
+  flex: 1;
+}
+
+.safe-delete-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1E40AF;
+  margin: 0 0 4px 0;
+}
+
+.safe-delete-desc {
+  font-size: 13px;
+  color: #3B82F6;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.recycle-bin-space-notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.recycle-bin-space-notice .notice-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #2563EB;
+}
+
+.recycle-bin-space-notice .notice-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recycle-bin-space-notice .notice-text p {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.recycle-bin-space-notice .notice-text .notice-subtext {
+  font-size: 12px;
+  color: #64748B;
+}
+
+.recycle-bin-space-notice strong {
+  color: #2563EB;
+}
+
+.operation-notice {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-radius: 10px;
+}
+
+.operation-notice .notice-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #10B981;
+}
+
+.operation-notice .notice-text {
+  flex: 1;
+}
+
+.operation-notice .notice-text p {
+  margin: 0;
+  font-size: 13px;
+  color: #065F46;
+}
+
+.operation-notice strong {
+  color: #047857;
+}
+
+/* ==================== 回收站模态框样式 ==================== */
+.recycle-bin-modal {
+  width: 900px;
+  max-width: 95vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.recycle-bin-modal .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #F1F5F9;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recycle-bin-modal .refresh-btn,
+.recycle-bin-modal .empty-btn {
+  gap: 6px;
+}
+
+.recycle-bin-modal .loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  gap: 12px;
+}
+
+.recycle-bin-modal .loading-state p {
+  margin: 0;
+  font-size: 14px;
+  color: #64748B;
+}
+
+.recycle-bin-modal .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.recycle-bin-modal .empty-state .empty-icon-wrapper {
+  margin-bottom: 16px;
+}
+
+.recycle-bin-modal .empty-state h3 {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1E293B;
+}
+
+.recycle-bin-modal .empty-state p {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  color: #64748B;
+}
+
+.recycle-bin-modal .empty-state .subtext {
+  font-size: 13px;
+  color: #94A3B8;
+}
+
+.recycle-bin-modal .batches-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recycle-bin-modal .batch-section {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.recycle-bin-modal .batch-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.recycle-bin-modal .batch-header:hover {
+  background: #F1F5F9;
+}
+
+.recycle-bin-modal .batch-header.expanded {
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.recycle-bin-modal .batch-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.recycle-bin-modal .batch-expand-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .batch-icon-wrapper {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(74, 144, 226, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4A90E2;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .batch-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.recycle-bin-modal .batch-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1E293B;
+}
+
+.recycle-bin-modal .batch-time {
+  font-size: 12px;
+  color: #64748B;
+  font-family: 'Consolas', 'Monaco', monospace;
+}
+
+.recycle-bin-modal .batch-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .batch-item-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: #4A90E2;
+}
+
+.recycle-bin-modal .batch-size {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2563EB;
+}
+
+.recycle-bin-modal .batch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 16px;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .batch-action-btn {
+  gap: 6px;
+}
+
+.recycle-bin-modal .batch-items {
+  padding: 12px 16px;
+  background: white;
+}
+
+.recycle-bin-modal .batch-item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #F8FAFC;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.recycle-bin-modal .batch-item-row:last-child {
+  margin-bottom: 0;
+}
+
+.recycle-bin-modal .batch-item-row .item-icon-wrapper {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(74, 144, 226, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .batch-item-row .item-details {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recycle-bin-modal .batch-item-row .item-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1E293B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recycle-bin-modal .batch-item-row .item-path {
+  font-size: 11px;
+  color: #94A3B8;
+  font-family: 'Consolas', 'Monaco', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recycle-bin-modal .batch-item-row .item-size {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4A90E2;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .batch-item-row .item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.recycle-bin-modal .item-action-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+/* 结果消息 */
+.result-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  margin: 0 24px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.result-message.success {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #065F46;
+}
+
+.result-message.error {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+}
+
+.result-message.warning {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+
+/* 底部提示 */
+.notice-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 24px;
+  background: #F8FAFC;
+  border-top: 1px solid #E2E8F0;
+  flex-shrink: 0;
+}
+
+.notice-footer .notice-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(74, 144, 226, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4A90E2;
+  flex-shrink: 0;
+}
+
+.notice-footer .notice-text {
+  flex: 1;
+}
+
+.notice-footer .notice-text p {
+  margin: 0;
+  font-size: 12px;
+  color: #64748B;
+  line-height: 1.5;
+}
+
+.notice-footer strong {
+  color: #3B82F6;
+}
+
+/* 响应式调整 */
+@media (max-width: 960px) {
+  .recycle-bin-modal {
+    width: 98vw;
+  }
+  
+  .recycle-bin-stats .stats-row {
+    grid-template-columns: 1fr;
+  }
+  
+  .recycle-bin-modal .batch-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  
+  .recycle-bin-modal .batch-actions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+    padding-top: 8px;
+    border-top: 1px solid #E2E8F0;
+  }
+  
+  .recycle-bin-modal .batch-item-row {
+    flex-wrap: wrap;
+  }
+  
+  .recycle-bin-modal .batch-item-row .item-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

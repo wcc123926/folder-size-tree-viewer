@@ -6,7 +6,9 @@ import {
   FileText, 
   Folder, 
   HardDrive,
-  CheckCircle
+  CheckCircle,
+  Shield,
+  RefreshCw
 } from 'lucide-react';
 import { formatSize } from '../utils/helpers';
 
@@ -16,7 +18,8 @@ const DeleteConfirmModal = ({
   onConfirm, 
   selectedItems, 
   scanData,
-  isDeleting 
+  isDeleting,
+  recycleBinStats
 }) => {
   const stats = useMemo(() => {
     if (!selectedItems || selectedItems.size === 0 || !scanData) {
@@ -70,10 +73,10 @@ const DeleteConfirmModal = ({
         {/* 头部 */}
         <div className="modal-header">
           <div className="modal-title-wrapper">
-            <div className="modal-icon warning-icon">
-              <AlertTriangle size={24} />
+            <div className="modal-icon info-icon">
+              <Shield size={24} />
             </div>
-            <h2 className="modal-title">确认删除</h2>
+            <h2 className="modal-title">安全删除确认</h2>
           </div>
           <button className="modal-close-btn" onClick={onClose} disabled={isDeleting}>
             <X size={20} />
@@ -82,18 +85,35 @@ const DeleteConfirmModal = ({
 
         {/* 内容 */}
         <div className="modal-body">
-          {/* 警告信息 */}
-          <div className="warning-box">
-            <div className="warning-icon-box">
-              <AlertTriangle size={20} />
+          {/* 安全删除说明 */}
+          <div className="safe-delete-info-box">
+            <div className="safe-delete-icon-box">
+              <Shield size={20} />
             </div>
-            <div className="warning-text">
-              <p className="warning-title">删除操作不可恢复！</p>
-              <p className="warning-desc">
-                以下文件和文件夹将被永久删除，此操作无法撤销。请确保您选择了正确的项目。
+            <div className="safe-delete-text">
+              <p className="safe-delete-title">安全删除模式 - 可恢复</p>
+              <p className="safe-delete-desc">
+                以下文件和文件夹将被移动到应用回收站，您可以随时恢复。此操作不会立即永久删除文件。
               </p>
             </div>
           </div>
+
+          {/* 回收站空间占用提示 */}
+          {recycleBinStats && (
+            <div className="recycle-bin-space-notice">
+              <div className="notice-icon">
+                <HardDrive size={16} />
+              </div>
+              <div className="notice-text">
+                <p>
+                  当前回收站已占用 <strong>{formatSize(recycleBinStats.totalSize)}</strong>（{recycleBinStats.totalItems} 个项目，{recycleBinStats.batchCount} 个批次）
+                </p>
+                <p className="notice-subtext">
+                  本次删除后将增加约 <strong>{formatSize(stats.totalSize)}</strong>
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* 统计信息 */}
           <div className="delete-stats">
@@ -157,15 +177,15 @@ const DeleteConfirmModal = ({
             </div>
           )}
 
-          {/* 风险提示 */}
-          <div className="risk-notice">
-            <div className="risk-icon">
+          {/* 操作提示 */}
+          <div className="operation-notice">
+            <div className="notice-icon">
               <CheckCircle size={16} />
             </div>
-            <div className="risk-text">
+            <div className="notice-text">
               <p>
-                <strong>注意：</strong>
-                如果文件被其他程序占用或您没有足够的权限，删除操作可能会失败。
+                <strong>提示：</strong>
+                文件将被移动到应用回收站，您可以通过回收站管理功能随时恢复或永久删除。
               </p>
             </div>
           </div>
@@ -181,19 +201,19 @@ const DeleteConfirmModal = ({
             取消
           </button>
           <button 
-            className="btn btn-danger btn-modal"
+            className="btn btn-primary btn-modal"
             onClick={onConfirm}
             disabled={isDeleting || (stats.folders === 0 && stats.files === 0)}
           >
             {isDeleting ? (
               <>
                 <div className="btn-spinner"></div>
-                <span>删除中...</span>
+                <span>移动中...</span>
               </>
             ) : (
               <>
-                <Trash2 size={16} />
-                <span>确认删除</span>
+                <RefreshCw size={16} />
+                <span>移动到回收站</span>
               </>
             )}
           </button>
